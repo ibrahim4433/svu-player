@@ -2213,6 +2213,13 @@ try {
   const tip = byId("tip");
   const ticks = byId("ticks");
   const msgs = byId("msgs");
+  const stageOsd = byId("stageOsd");
+  let osdTimer = null;
+  let wheelSeekTimer = null;
+  let wheelAccum = 0;
+  let wheelAccumTimer = null;
+  let wheelSeekTarget = null;
+  let wheelSeekTargetTimer = null;
   let session = null;
   let lastSize = [0, 0];
   let rafId = 0;
@@ -2414,6 +2421,14 @@ try {
   function closeSession() {
     audio.pause();
     cancelAnimationFrame(rafId);
+    wheelSeekTarget = null;
+    wheelAccum = 0;
+    clearTimeout(wheelSeekTargetTimer);
+    clearTimeout(wheelAccumTimer);
+    clearTimeout(wheelSeekTimer);
+    clearTimeout(osdTimer);
+    seek.classList.remove("wheel-active");
+    if (stageOsd) stageOsd.classList.remove("visible");
     if (session) {
       URL.revokeObjectURL(session.wavUrl);
       session = null;
@@ -2615,7 +2630,53 @@ try {
     if (!session) {
       return;
     }
+    wheelSeekTarget = null;
     seekTo(audio.currentTime + deltaSec);
+  }
+  function showStageOsd(text) {
+    if (!stageOsd) {
+      return;
+    }
+    stageOsd.textContent = text;
+    stageOsd.classList.add("visible");
+    clearTimeout(osdTimer);
+    osdTimer = setTimeout(() => {
+      stageOsd.classList.remove("visible");
+    }, 900);
+  }
+  function showWheelSeekFeedback(ms, deltaSec) {
+    const duration = session ? session.durationMs : 0;
+    const frac = duration > 0 ? Math.max(0, Math.min(1, ms / duration)) : 0;
+    const rect = seek.getBoundingClientRect();
+    tip.textContent = formatTime(ms);
+    tip.style.left = rect.width > 0
+      ? Math.max(24, Math.min(rect.width - 24, frac * rect.width)) + "px"
+      : (frac * 100).toFixed(3) + "%";
+    seek.classList.add("wheel-active");
+    clearTimeout(wheelSeekTimer);
+    wheelSeekTimer = setTimeout(() => {
+      seek.classList.remove("wheel-active");
+    }, 950);
+    if (!isForceHidden) {
+      showControlsOnMouseActivity();
+    }
+    const prefix = deltaSec > 0 ? "+" : "";
+    showStageOsd(prefix + deltaSec + "s · " + formatTime(ms));
+  }
+  function seekByWheel(stepSec) {
+    if (!session) {
+      return;
+    }
+    const durationSec = session.durationMs / 1000;
+    const baseSec = wheelSeekTarget !== null ? wheelSeekTarget : audio.currentTime;
+    const nextSec = Math.max(0, Math.min(durationSec, baseSec + stepSec));
+    wheelSeekTarget = nextSec;
+    clearTimeout(wheelSeekTargetTimer);
+    wheelSeekTargetTimer = setTimeout(() => {
+      wheelSeekTarget = null;
+    }, 180);
+    seekTo(nextSec);
+    showWheelSeekFeedback(nextSec * 1000, stepSec);
   }
   function drawFrame() {
     if (!session) {
@@ -2680,9 +2741,10 @@ try {
     return Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * session.durationMs / 1000;
   }
   seek.addEventListener("pointerdown", event => {
-    if (!session) {
+    if (!session || (event.pointerType === "mouse" && event.button !== 0)) {
       return;
     }
+    wheelSeekTarget = null;
     seek.setPointerCapture(event.pointerId);
     seek.classList.add("drag");
     wasPlaying = !audio.paused;
@@ -2733,6 +2795,23 @@ try {
     const muted = audio.muted || audio.volume === 0;
     byId("icoVol").style.display = muted ? "none" : "";
     byId("icoMute").style.display = muted ? "" : "none";
+  }
+  function adjustVolume(delta) {
+    const next = Math.max(0, Math.min(1, Math.round((audio.volume + delta) * 100) / 100));
+    audio.volume = next;
+    if (delta > 0 && audio.muted) {
+      audio.muted = false;
+    }
+    const volEl = byId("vol");
+    if (volEl) {
+      volEl.value = next;
+    }
+    syncVolumeIcon();
+    if (!isForceHidden) {
+      showControlsOnMouseActivity();
+    }
+    const pct = Math.round((audio.muted ? 0 : next) * 100);
+    showStageOsd((audio.muted || next === 0 ? "🔇 " : delta > 0 ? "🔊 " : "🔉 ") + pct + "%");
   }
   const isTouchDevice = () => (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches);
   const isMobileViewport = () => (window.innerWidth <= 768 || (isTouchDevice() && (window.innerWidth <= 950 || window.innerHeight <= 640)));
@@ -2829,13 +2908,85 @@ try {
     }, 3000);
   }
 
-    stage.addEventListener("pointerdown", () => {
+    stage.addEventListener("pointerdown", event => {
+    if (event.pointerType === "mouse" && event.button !== 0) {
+      return;
+    }
     if (isForceHidden && Date.now() - forceHideTime > 200) {
       unhideAll();
     }
   });
   stageWrap.addEventListener("mousemove", handleUserMovement, { passive: true });
   stageWrap.addEventListener("pointermove", handleUserMovement, { passive: true });
+
+  // PC-UI only: Mouse 3rd/4th buttons adjust volume; Mouse wheel seeks ±1s micro-steps inside player screen window
+  const isPlayerMouseActive = event => {
+    if (!session || isMobileUI()) {
+      return false;
+    }
+    if (document.querySelector("dialog[open], .mobile-sheet.open")) {
+      return false;
+    }
+    if (event && event.pointerType && event.pointerType !== "mouse") {
+      return false;
+    }
+    return true;
+  };
+  const handleExtraMouseButtons = event => {
+    if (event.button !== 3 && event.button !== 4) {
+      return;
+    }
+    if (!isPlayerMouseActive(event)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.type === "mousedown") {
+      adjustVolume(event.button === 3 ? 0.05 : -0.05);
+    }
+  };
+  ["mousedown", "mouseup", "auxclick", "pointerdown", "pointerup"].forEach(type => {
+    stageWrap.addEventListener(type, handleExtraMouseButtons);
+  });
+  stageWrap.addEventListener("wheel", event => {
+    if (!isPlayerMouseActive(event)) {
+      return;
+    }
+    if (event.target && event.target.closest && event.target.closest("select")) {
+      return;
+    }
+    if (!event.deltaY) {
+      return;
+    }
+    event.preventDefault();
+    let dy = event.deltaY;
+    if (event.deltaMode === 1) {
+      dy *= 33.33;
+    } else if (event.deltaMode === 2) {
+      dy *= 400;
+    }
+    if (Math.abs(dy) >= 25) {
+      wheelAccum = 0;
+      clearTimeout(wheelAccumTimer);
+      const steps = Math.max(1, Math.round(Math.abs(dy) / 100));
+      seekByWheel(dy < 0 ? steps : -steps);
+      return;
+    }
+    if (wheelAccum !== 0 && Math.sign(dy) !== Math.sign(wheelAccum)) {
+      wheelAccum = 0;
+    }
+    wheelAccum += dy;
+    clearTimeout(wheelAccumTimer);
+    wheelAccumTimer = setTimeout(() => {
+      wheelAccum = 0;
+    }, 250);
+    if (Math.abs(wheelAccum) >= 35) {
+      const sign = Math.sign(wheelAccum);
+      const steps = Math.floor(Math.abs(wheelAccum) / 35);
+      wheelAccum -= sign * steps * 35;
+      seekByWheel(sign < 0 ? steps : -steps);
+    }
+  }, { passive: false });
   stageWrap.addEventListener("mouseleave", () => {
     if (mouseIdleTimer) {
       clearTimeout(mouseIdleTimer);
@@ -2951,6 +3102,9 @@ try {
   }
 
   stage.addEventListener("pointerup", event => {
+    if (event.pointerType === "mouse" && event.button !== 0) {
+      return;
+    }
     if (event.target.closest("button, a, input, select, .controls, .controls-zone, .loading-box, .mobile-touch-strip, .shortcut-strip")) {
       return;
     }
@@ -3053,15 +3207,11 @@ try {
         break;
       case "ArrowUp":
         event.preventDefault();
-        audio.volume = Math.min(1, audio.volume + 0.05);
-        byId("vol").value = audio.volume;
-        syncVolumeIcon();
+        adjustVolume(0.05);
         break;
       case "ArrowDown":
         event.preventDefault();
-        audio.volume = Math.max(0, audio.volume - 0.05);
-        byId("vol").value = audio.volume;
-        syncVolumeIcon();
+        adjustVolume(-0.05);
         break;
       case "m":
         audio.muted = !audio.muted;

@@ -2645,6 +2645,49 @@
       z-index: 6;
     }
 
+    .stage-osd {
+      position: absolute;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text);
+      border: 1px solid var(--line-strong);
+      border-radius: 99px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      opacity: 0;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      z-index: 8;
+      white-space: nowrap;
+      direction: ltr;
+    }
+
+    .stage-osd.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stage-osd {
+        transition: opacity 0.05s linear;
+        transform: translateX(-50%);
+      }
+
+      .stage-osd.visible {
+        transform: translateX(-50%);
+      }
+    }
+
 
 
     /* ==================== BUGFIX: FORCEFUL HIDE CONTROLS, CURSOR & BACK-TO-HUB ==================== */
@@ -2807,7 +2850,8 @@
       transition: height 0.14s;
     }
 
-    .seek:hover .track {
+    .seek:hover .track,
+    .seek.wheel-active .track {
       height: 8px;
     }
 
@@ -2838,6 +2882,7 @@
 
     .seek:hover .knob,
     .seek.drag .knob,
+    .seek.wheel-active .knob,
     .seek:focus-visible .knob {
       opacity: 1;
     }
@@ -2871,7 +2916,8 @@
     }
 
     .seek:hover .tip,
-    .seek.drag .tip {
+    .seek.drag .tip,
+    .seek.wheel-active .tip {
       display: block;
     }
 
@@ -12022,6 +12068,7 @@
         </button>
 
         <div class="caption" id="caption" dir="auto" hidden></div>
+        <div class="stage-osd" id="stageOsd" aria-hidden="true"></div>
         <div class="vnotice" id="vnotice" data-i18n="videoFail" hidden></div>
         <button class="bigplay" id="bigplay" aria-label="Play"><svg viewBox="0 0 24 24">
             <path d="M8 5v14l11-7z" />
