@@ -1,11 +1,15 @@
 # 🎓 SVU Player — Offline Session Studio
 
-[![Build](https://img.shields.io/badge/version-v2.7.0-blue.svg)](version.json)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-svuonline.web.app-10B981?style=for-the-badge&logo=firebase&logoColor=white)](https://svuonline.web.app)
+
+[![Build](https://img.shields.io/badge/version-v2.8.5-blue.svg)](version.json)
 [![Platform](https://img.shields.io/badge/platform-Web%20%7C%20PWA-teal.svg)](site.webmanifest)
 [![WebAssembly](https://img.shields.io/badge/decoder-WebAssembly%20%28core.wasm%29-654FF0.svg)](docs/WASM.md)
 [![Audio DSP](https://img.shields.io/badge/audio-4--Stage%20Client--Side%20DSP-orange.svg)](src/01-dsp.js)
 [![i18n](https://img.shields.io/badge/languages-Arabic%20(RTL)%20%7C%20English-emerald.svg)](src/03-i18n.js)
-[![License](https://img.shields.io/badge/mode-Standalone%20Local-success.svg)](serve.py)
+[![License: MIT](https://img.shields.io/badge/license-MIT-success.svg)](LICENSE)
+
+> **Live Web App:** [https://svuonline.web.app](https://svuonline.web.app) — Try the player directly in your browser without installation.
 
 **SVU Player** is a modern, standalone, offline-first multimedia web application and Progressive Web App (PWA) tailored for students and instructors of the **Syrian Virtual University (SVU — الجامعة الافتراضية السورية)**.
 
@@ -58,7 +62,7 @@ Lecture audio in recorded virtual classrooms often suffers from low bitrates, mi
 
 ### 🌍 6. Bilingual (Arabic / English) with Native Typography
 - Full Arabic (RTL) and English (LTR) interface localization with instant toggle.
-- Bundled **IBM Plex Sans Arabic** web fonts (`.woff2`) for crystal-clear readability across all devices.
+- Bundled **Readex Pro** web fonts (`.woff2`) for crystal-clear Arabic & English readability across all devices.
 
 ---
 
@@ -175,16 +179,19 @@ svu-player/
 ├── assets/
 │   └── core.wasm            # Emscripten WebAssembly .lrec decoder
 │
-├── fonts/                   # IBM Plex Sans Arabic WOFF2 fonts
-│   ├── IBMPlexSansArabic-400-arabic.woff2
-│   ├── IBMPlexSansArabic-400-latin.woff2
-│   ├── IBMPlexSansArabic-600-arabic.woff2
-│   └── IBMPlexSansArabic-600-latin.woff2
+├── fonts/                   # Readex Pro WOFF2 fonts (Arabic & Latin)
+│   ├── ReadexPro-arabic.woff2
+│   └── ReadexPro-latin.woff2
+│
+├── cloudflare-worker/       # Optional CORS / session proxy worker
+│   ├── worker.js
+│   └── README.md
 │
 ├── src/                     # Modular JavaScript source architecture
 │   ├── config.js            # Global configuration, feature flags & persistent preferences
 │   ├── 01-dsp.js            # Client-side 4-stage DSP voice enhancement engine
 │   ├── 03-i18n.js           # Arabic / English localization dictionary & RTL handler
+│   ├── 04-materials.js      # SVU course codes & study materials integration
 │   ├── 05-lrec.js           # .lrec binary parser, WASM bridge & PCM converter
 │   ├── 06-library-db.js     # IndexedDB v3 offline library management
 │   ├── 07-player.js         # Video canvas, audio transport, hotkeys & theme manager
